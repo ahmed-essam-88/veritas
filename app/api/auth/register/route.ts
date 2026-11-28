@@ -12,8 +12,7 @@ export async function POST(req: Request) {
   if (!p.success) return fail("Provide a valid email, a name and a password of at least 10 characters.");
   const email = p.data.email.toLowerCase();
   if (await one("SELECT 1 FROM users WHERE email=$1", [email])) return fail("This email is already registered.", 409);
-  const admins = (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const role = admins.includes(email) ? "admin" : "user";
+  const role = "user";
   const u = await one<any>("INSERT INTO users(email,name,password_hash,role,lang) VALUES ($1,$2,$3,$4,$5) RETURNING id,role", [email, p.data.name, await hashPassword(p.data.password), role, p.data.lang]);
   await audit(u!.id, "user.register", String(u!.id), { role }, ip);
   await createSession(u!.id);
