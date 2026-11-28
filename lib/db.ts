@@ -13,7 +13,8 @@ async function open(): Promise<Driver> {
   const url = process.env.DATABASE_URL?.trim();
   if (url) {
     const { Pool } = await import("pg");
-    const pool = new Pool({ connectionString: url, max: 10 });
+    const pool = new Pool({ connectionString: url, max: 3, keepAlive: true, idleTimeoutMillis: 10000, connectionTimeoutMillis: 15000 });
+    pool.on("error", () => { /* idle client dropped by the serverless pooler; the pool replaces it */ });
     return {
       kind: "postgres",
       async query(sql, params) { const r = await pool.query(sql, params); return r.rows; },
@@ -32,11 +33,33 @@ async function open(): Promise<Driver> {
   };
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const transient = (e: any) => /ECONNRESET|ETIMEDOUT|EPIPE|socket disconnected|Connection terminated|timeout/i.test(String(e?.code || "") + " " + String(e?.message || ""));
+
 async function driver(): Promise<Driver> {
   if (!g.__veritasDb) {
-    g.__veritasDb = open().then(async (d) => { await migrate(d); return d; });
+    // Never cache a failed start: a single dropped TLS connection at cold start must not break the instance for good.
+    const p = (async () => {
+      let last: any;
+      for (let i = 0; i < 4; i++) {
+        try { const d = await open(); await migrate(d); return d; }
+        catch (e) { last = e; if (!transient(e)) break; await sleep(400 * (i + 1)); }
+      }
+      throw last;
+    })();
+    g.__veritasDb = p;
+    p.catch(() => { if (g.__veritasDb === p) g.__veritasDb = undefined; });
   }
   return g.__veritasDb;
+}
+
+async function withRetry<T>(fn: (d: Driver) => Promise<T>): Promise<T> {
+  let last: any;
+  for (let i = 0; i < 3; i++) {
+    try { return await fn(await driver()); }
+    catch (e) { last = e; if (!transient(e)) throw e; await sleep(300 * (i + 1)); }
+  }
+  throw last;
 }
 
 async function migrate(d: Driver) {
@@ -52,7 +75,7 @@ async function migrate(d: Driver) {
 }
 
 export async function query<T = Row>(sql: string, params: any[] = []): Promise<T[]> {
-  return (await (await driver()).query(sql, params)) as T[];
+  return (await withRetry((d) => d.query(sql, params))) as T[];
 }
 export async function one<T = Row>(sql: string, params: any[] = []): Promise<T | null> {
   const r = await query<T>(sql, params);
