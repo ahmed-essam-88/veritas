@@ -1,0 +1,20 @@
+# Self-hosted stack: PostgreSQL + VERITAS. Everything here is free and open source.
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: veritas, POSTGRES_PASSWORD: veritas, POSTGRES_DB: veritas }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U veritas"], interval: 5s, retries: 10 }
+  web:
+    build: .
+    ports: ["3000:3000"]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://veritas:veritas@db:5432/veritas
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      FACTCHECK_API_KEY: ${FACTCHECK_API_KEY:-}
+volumes: { pgdata: {} }

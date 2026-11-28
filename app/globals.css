@@ -1,0 +1,15 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+:root { color-scheme: light; }
+body { background: #f6f1e7; color: #14110f; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; line-height: 1.6; font-size: 16px; }
+h1, h2, h3, .serif { font-family: Georgia, Cambria, "Times New Roman", "Noto Naskh Arabic", "Amiri", serif; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #8b1e1e; outline-offset: 2px; }
+@layer components {
+  .card { @apply bg-white border border-rule rounded-sm p-5; }
+  .btn { @apply inline-flex items-center justify-center gap-2 bg-brand text-white px-4 py-2 rounded-sm font-medium hover:bg-brandDark disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-2 border border-ink/30 px-3 py-1.5 rounded-sm text-sm hover:bg-ink hover:text-paper disabled:opacity-50; }
+  .input { @apply w-full border border-ink/30 bg-white px-3 py-2 rounded-sm; }
+  .label { @apply block text-sm font-medium mb-1; }
+  .chip { @apply inline-block text-xs px-2 py-0.5 rounded-full border; }
+  .h-rule { @apply border-t-2 border-ink; }
+}
+@media print { header, .no-print { display: none !important; } body { background: white; } }
